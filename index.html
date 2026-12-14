@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The cozy cottage palette is a light design by request. -->
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Cozy Calculator — State Machine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --cream: #f5ebd7;
+        --paper: #fff8e8;
+        --forest: #183526;
+        --terracotta: #b85b35;
+        --gold: #d9a044;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 20px 16px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        background-color: var(--cream);
+        /* A faint gingham check, like a cottage tablecloth. */
+        background-image:
+          linear-gradient(rgba(184, 91, 53, 0.07) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(24, 53, 38, 0.06) 1px, transparent 1px);
+        background-size: 28px 28px;
+        color: var(--forest);
+        font-family: "Nunito", system-ui, -apple-system, sans-serif;
+      }
+
+      .calculator {
+        width: min(100%, 430px);
+        padding: 22px 20px 20px;
+        background: var(--paper);
+        border: 2.5px solid var(--forest);
+        border-radius: 30px;
+        box-shadow: 8px 8px 0 rgba(217, 160, 68, 0.55);
+      }
+
+      .masthead {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+
+      .cottage {
+        flex: 0 0 auto;
+        width: 72px;
+        height: auto;
+      }
+
+      h1 {
+        margin: 0;
+        font-family: "DM Serif Display", Georgia, serif;
+        font-weight: 400;
+        font-size: clamp(1.55rem, 7vw, 2rem);
+        line-height: 1.1;
+        color: var(--forest);
+      }
+
+      .edition {
+        margin: 4px 0 0;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--terracotta);
+      }
+
+      /* The display is a little forest-green chalkboard. */
+      .display {
+        min-height: 104px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-end;
+        gap: 2px;
+        padding: 14px 18px;
+        margin-bottom: 16px;
+        background: var(--forest);
+        border: 2.5px solid var(--forest);
+        border-radius: 24px 24px 16px 16px;
+        box-shadow: inset 0 0 0 2px rgba(217, 160, 68, 0.65);
+        overflow: hidden;
+      }
+
+      .status {
+        min-height: 1.25rem;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--gold);
+        overflow-wrap: anywhere;
+        text-align: right;
+      }
+
+      .screen {
+        max-width: 100%;
+        font-size: clamp(2.4rem, 13vw, 3.4rem);
+        font-weight: 800;
+        line-height: 1.05;
+        color: var(--cream);
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+
+      .screen.is-long {
+        font-size: clamp(1.7rem, 9vw, 2.3rem);
+      }
+
+      .screen.is-error {
+        font-size: clamp(1.35rem, 7vw, 1.8rem);
+        color: #f3c6a5;
+      }
+
+      .keys {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+
+      button {
+        min-height: 64px;
+        padding: 8px 4px;
+        font: inherit;
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: var(--forest);
+        background: #fffdf4;
+        border: 2px solid var(--forest);
+        border-radius: 16px;
+        box-shadow: 0 3px 0 var(--forest);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+
+      button:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 var(--forest);
+      }
+
+      button:focus-visible {
+        outline: 3px solid var(--terracotta);
+        outline-offset: 2px;
+      }
+
+      .operator {
+        background: var(--gold);
+      }
+
+      .utility {
+        background: #f3d9c8;
+        color: #8f3e20;
+      }
+
+      .equals {
+        grid-row: span 2;
+        background: var(--terracotta);
+        color: var(--cream);
+        font-size: 1.8rem;
+      }
+
+      .zero {
+        grid-column: span 2;
+      }
+
+      .caption {
+        margin: 16px 4px 0;
+        text-align: center;
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--forest);
+        opacity: 0.78;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        button:active {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="calculator">
+      <div class="masthead">
+        <!-- A tiny cottage, drawn inline: terracotta roof, gold sun, green hills. -->
+        <svg class="cottage" viewBox="0 0 96 72" aria-hidden="true" focusable="false">
+          <circle cx="80" cy="14" r="9" fill="#D9A044" />
+          <path d="M4 66 Q26 52 48 62 T92 60 V72 H4 Z" fill="#183526" opacity="0.18" />
+          <rect x="58" y="18" width="9" height="16" fill="#B85B35" />
+          <rect x="24" y="34" width="42" height="30" rx="3" fill="#FFF8E8" stroke="#183526" stroke-width="2.5" />
+          <path d="M16 36 L45 14 L74 36 Z" fill="#B85B35" stroke="#183526" stroke-width="2.5" stroke-linejoin="round" />
+          <rect x="40" y="46" width="11" height="18" rx="5" fill="#183526" />
+          <rect x="28" y="42" width="9" height="9" rx="2" fill="#D9A044" stroke="#183526" stroke-width="2" />
+          <rect x="54" y="42" width="9" height="9" rx="2" fill="#D9A044" stroke="#183526" stroke-width="2" />
+        </svg>
+        <div>
+          <h1>Sums, the cozy way</h1>
+          <p class="edition">State-machine edition</p>
+        </div>
+      </div>
+
+      <div class="display">
+        <div class="status" id="status" aria-hidden="true"></div>
+        <div class="screen" id="screen" aria-live="polite">0</div>
+      </div>
+
+      <div class="keys" id="keys">
+        <button type="button" class="utility" data-value="C" aria-label="Clear">C</button>
+        <button type="button" class="utility" data-value="backspace" aria-label="Backspace">←</button>
+        <button type="button" class="operator" data-value="÷" aria-label="Divide">÷</button>
+        <button type="button" class="operator" data-value="×" aria-label="Multiply">×</button>
+
+        <button type="button" data-value="7">7</button>
+        <button type="button" data-value="8">8</button>
+        <button type="button" data-value="9">9</button>
+        <button type="button" class="operator" data-value="-" aria-label="Subtract">−</button>
+
+        <button type="button" data-value="4">4</button>
+        <button type="button" data-value="5">5</button>
+        <button type="button" data-value="6">6</button>
+        <button type="button" class="operator" data-value="+" aria-label="Add">+</button>
+
+        <button type="button" data-value="1">1</button>
+        <button type="button" data-value="2">2</button>
+        <button type="button" data-value="3">3</button>
+        <button type="button" class="equals" data-value="=" aria-label="Equals">=</button>
+
+        <button type="button" class="zero" data-value="0">0</button>
+        <button type="button" data-value="." aria-label="Decimal point">.</button>
+      </div>
+
+      <p class="caption">buffer · running total · previous operator</p>
+    </main>
+
+    <script>
+      // The state-machine approach: the truth lives in three pieces of
+      // state, and the screen just shows them. Every button press moves
+      // the machine from one state to the next.
+      let buffer = "0"; // What is on screen now. Always a string, so
+      // typing "2" then "5" joins into "25" instead of adding up to 7.
+      let runningTotal = 0; // The answer so far, as a number.
+      let previousOperator = null; // The last operator pressed.
+      // null means "none chosen yet" — 0 would be a lie, because 0 is
+      // also a real answer (5 − 5). After "=", it holds "=" so the next
+      // digit starts a fresh sum instead of sticking onto the result.
+
+      const screen = document.getElementById("screen");
+      const status = document.getElementById("status");
+      const keys = document.getElementById("keys");
+
+      const ERROR_MESSAGE = "Can't divide by zero";
+
+      // Draw the current state. The small line above the screen shows
+      // the running total and the operator waiting for its next number.
+      function render() {
+        screen.textContent = buffer;
+        screen.classList.toggle("is-error", buffer === ERROR_MESSAGE);
+        screen.classList.toggle("is-long", buffer.length > 10);
+
+        if (previousOperator && previousOperator !== "=") {
+          const shown = previousOperator === "-" ? "−" : previousOperator;
+          status.textContent = String(runningTotal) + " " + shown;
+        } else {
+          status.textContent = "";
+        }
+      }
+
+      function reset() {
+        buffer = "0";
+        runningTotal = 0;
+        previousOperator = null;
+      }
+
+      // Digits (and the decimal point) only edit the buffer string.
+      function handleNumber(value) {
+        // After an error or a finished sum, a digit starts over.
+        if (buffer === ERROR_MESSAGE || previousOperator === "=") {
+          reset();
+        }
+
+        if (value === ".") {
+          if (!buffer.includes(".")) {
+            buffer += ".";
+          }
+          return;
+        }
+
+        if (buffer === "0") {
+          buffer = value; // Replace the lone zero: "0" then "5" is "5".
+        } else {
+          buffer += value; // Join onto the end: "2" then "5" is "25".
+        }
+      }
+
+      // Fold the buffer into the running total using the operator that
+      // was pressed before it. This is what makes chained sums work:
+      // in 25 + 30 + 10, the second "+" first folds 30 into 25.
+      // Returns false only for divide-by-zero, so callers stop there.
+      function flushOperation() {
+        // parseFloat keeps the decimal part: 2.5 stays 2.5.
+        const value = parseFloat(buffer);
+
+        if (previousOperator === null) {
+          runningTotal = value;
+          return true;
+        }
+
+        if (previousOperator === "+") {
+          runningTotal += value;
+        } else if (previousOperator === "-") {
+          runningTotal -= value;
+        } else if (previousOperator === "×") {
+          runningTotal *= value;
+        } else if (previousOperator === "÷") {
+          if (value === 0) {
+            // A friendly message instead of Infinity or NaN.
+            buffer = ERROR_MESSAGE;
+            runningTotal = 0;
+            previousOperator = null;
+            return false;
+          }
+          runningTotal /= value;
+        }
+
+        // Trim floating-point dust: 0.1 + 0.2 shows 0.3, not 0.30000000004.
+        runningTotal = parseFloat(runningTotal.toFixed(10));
+        return true;
+      }
+
+      // Symbols change the machine's state rather than the buffer text.
+      function handleSymbol(symbol) {
+        if (symbol === "C") {
+          reset();
+          return;
+        }
+
+        if (symbol === "backspace") {
+          if (buffer === ERROR_MESSAGE) {
+            reset();
+            return;
+          }
+          if (previousOperator === "=") {
+            // Editing a result turns it back into a plain entry.
+            previousOperator = null;
+            runningTotal = 0;
+          }
+          if (buffer.length <= 1 || (buffer.length === 2 && buffer.startsWith("-"))) {
+            buffer = "0";
+          } else {
+            buffer = buffer.slice(0, -1);
+          }
+          return;
+        }
+
+        // Operators and "=" do nothing while the error is showing.
+        if (buffer === ERROR_MESSAGE) {
+          return;
+        }
+
+        if (symbol === "=") {
+          if (previousOperator === null || previousOperator === "=") {
+            return; // Nothing waiting to calculate.
+          }
+          if (!flushOperation()) {
+            return; // Divide by zero: the error is already on screen.
+          }
+          buffer = String(runningTotal); // Back to a string, always.
+          previousOperator = "=";
+          return;
+        }
+
+        // An operator pressed right after "=" continues from the result.
+        if (previousOperator === "=") {
+          runningTotal = parseFloat(buffer);
+          previousOperator = symbol;
+          buffer = "0";
+          return;
+        }
+
+        // Otherwise fold what is on screen into the total first —
+        // this is the step that makes 25 + 30 + 10 come to 65.
+        if (!flushOperation()) {
+          return;
+        }
+        previousOperator = symbol;
+        buffer = "0"; // Ready for the next number to replace it.
+      }
+
+      // One click listener on the whole grid (event delegation):
+      // whichever button was tapped, route it to the right handler.
+      keys.addEventListener("click", function (event) {
+        const button = event.target.closest("button");
+        if (!button) {
+          return;
+        }
+
+        const value = button.dataset.value;
+        if (/^[0-9.]$/.test(value)) {
+          handleNumber(value);
+        } else {
+          handleSymbol(value);
+        }
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>
